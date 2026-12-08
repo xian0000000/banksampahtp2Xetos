@@ -12,7 +12,7 @@ import '../share_or_download_helper.dart';
 import '../utils/formatters.dart';
 import 'transaction_pdf_builder.dart';
 
-const String _logoAsset = 'assets/images/logo.png';
+const String _logoAsset = 'assets/images/logo_v2.png';
 
 // Logo dibaca sekali lalu disimpan — halaman detail bisa dibuka berkali-kali
 // dan tidak ada gunanya membaca ulang aset yang sama dari bundle.

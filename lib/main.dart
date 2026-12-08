@@ -955,7 +955,7 @@ class _LoginPageState extends State<LoginPage> {
                             ],
                           ),
                           child: Image.asset(
-                            'assets/images/logo.png',
+                            'assets/images/logo_v2.png',
                             height: 76,
                             width: 76,
                           ),
@@ -2063,7 +2063,7 @@ class _NasabahDashboardState extends State<NasabahDashboard> {
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'assets/images/kartu_green_technology.png',
+              'assets/images/kartu_green_technology_v2.png',
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
             ),
