@@ -34014,7 +34014,7 @@ if(l!=null||$.b0O){q=l
 s=1
 break}p=4
 s=7
-return A.B($.Qw().n9(0,"assets/images/logo.png"),$async$aNd)
+return A.B($.Qw().n9(0,"assets/images/logo_v2.png"),$async$aNd)
 case 7:n=b
 $.aSX=J.dq(J.aPC(n))
 p=2
@@ -55137,7 +55137,7 @@ var s=A.blE()
 if(s!=null)return s
 return B.b3o},
 O(a){var s,r,q,p,o=this,n=null,m=A.vK(n,A.cN(n,n,B.V,n,n,new A.ce(A.al(B.n.aH(25.5),B.F.A()>>>16&255,B.F.A()>>>8&255,B.F.A()&255),n,n,n,n,n,B.c2),n,190,n,n,n,n,190),n,n,-50,n,-70,n),l=A.vK(n,A.cN(n,n,B.V,n,n,new A.ce(A.al(20,B.F.A()>>>16&255,B.F.A()>>>8&255,B.F.A()&255),n,n,n,n,n,B.c2),n,90,n,n,n,n,90),n,n,n,-40,60,n),k=A.vK(-80,A.cN(n,n,B.V,n,n,new A.ce(A.al(20,B.F.A()>>>16&255,B.F.A()>>>8&255,B.F.A()&255),n,n,n,n,n,B.c2),n,230,n,n,n,n,230),n,n,n,-60,n,n),j=A.b([new A.e6(0,B.d5,A.al(46,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255),B.r5,20)],t.sq),i=t.D
-j=A.iB(A.eZ(A.dk(A.b([A.cN(n,A.aWU("assets/images/logo.png",B.as,n,76,76),B.V,n,n,new A.ce(B.F,n,n,n,j,n,B.c2),n,n,n,B.ke,n,n,n),B.Nk,B.b3e,B.Nm,B.b37],i),B.aq,B.a8,B.bl),n,n),5)
+j=A.iB(A.eZ(A.dk(A.b([A.cN(n,A.aWU("assets/images/logo_v2.png",B.as,n,76,76),B.V,n,n,new A.ce(B.F,n,n,n,j,n,B.c2),n,n,n,B.ke,n,n,n),B.Nk,B.b3e,B.Nm,B.b37],i),B.aq,B.a8,B.bl),n,n),5)
 s=A.h4(A.b([A.cN(n,n,B.V,n,n,new A.ce(n,n,n,A.e5(4),n,B.kF,B.b2),n,22,n,n,n,n,4),B.mZ,B.b33],i),B.aq,B.a8,B.aF,0)
 r=A.au2(B.cL,n,n,n,B.cR,n,n,!0,n,A.ew(A.b([B.aZ6,A.ew(n,n,n,n,n,n,n,n,n,A.e2(n,n,B.dW,n,n,n,n,n,n,n,n,n,n,n,n,n,n,!0,n,n,n,n,n,n,n,n),"Nasabah")],t.VO),n,n,n,n,n,n,n,n,B.b2q,n),B.bN,n,n,B.bi,B.bq)
 s=A.b([s,B.t7,r,B.jc,B.b3m,B.aXL,o.d?B.aRA:o.agV()],i)
@@ -55312,7 +55312,7 @@ return new A.Cz(s,new A.aGt(),null)},
 Ji(a,b,c){var s=null
 return A.eZ(new A.bC(B.oX,A.dk(A.b([A.i_(b,A.al(153,a.A()>>>16&255,a.A()>>>8&255,a.A()&255),s,44),B.h9,A.aW(c,s,s,s,s,A.e2(s,s,a,s,s,s,s,s,s,s,s,13,s,s,s,s,s,!0,s,s,s,s,s,s,s,s),B.cy,s)],t.D),B.aq,B.a8,B.bl),s),s,s)},
 agW(a,b){return this.Ji(B.dD,a,b)},
-Uj(a,b){var s=null,r=A.e5(22),q=t.sq,p=A.b([new A.e6(0,B.d5,A.al(46,B.dD.A()>>>16&255,B.dD.A()>>>8&255,B.dD.A()&255),B.r5,20)],q),o=A.aWU("assets/images/kartu_green_technology.png",B.hr,B.Qo,s,s),n=A.vK(0,A.yw(s,new A.ce(s,s,s,s,s,new A.ob(B.hr,B.u3,B.eR,A.b([A.al(0,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255),A.al(140,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255)],t.t_),s,s),B.b2),B.dZ),92,s,0,0,s,s),m=t.D,l=A.iB(A.dk(A.b([A.aW(a,1,B.bz,s,s,B.b2b,s,s),B.t5,A.aW("Kelas "+b,s,s,s,s,B.aZK,s,s),B.t5,A.aW("ID: "+this.a.c,1,B.bz,s,s,B.b_T,s,s)],m),B.bD,B.a8,B.bl),1),k=A.e5(12)
+Uj(a,b){var s=null,r=A.e5(22),q=t.sq,p=A.b([new A.e6(0,B.d5,A.al(46,B.dD.A()>>>16&255,B.dD.A()>>>8&255,B.dD.A()&255),B.r5,20)],q),o=A.aWU("assets/images/kartu_green_technology_v2.png",B.hr,B.Qo,s,s),n=A.vK(0,A.yw(s,new A.ce(s,s,s,s,s,new A.ob(B.hr,B.u3,B.eR,A.b([A.al(0,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255),A.al(140,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255)],t.t_),s,s),B.b2),B.dZ),92,s,0,0,s,s),m=t.D,l=A.iB(A.dk(A.b([A.aW(a,1,B.bz,s,s,B.b2b,s,s),B.t5,A.aW("Kelas "+b,s,s,s,s,B.aZK,s,s),B.t5,A.aW("ID: "+this.a.c,1,B.bz,s,s,B.b_T,s,s)],m),B.bD,B.a8,B.bl),1),k=A.e5(12)
 q=A.b([new A.e6(0,B.d5,A.al(64,B.L.A()>>>16&255,B.L.A()>>>8&255,B.L.A()&255),B.r4,10)],q)
 return A.cN(s,new A.QV(1.6038338658146964,A.ra(B.dR,A.b([o,n,A.vK(12,A.h4(A.b([l,B.t2,A.nY(s,A.cN(s,A.aYv(this.a.c,B.ap,B.aE,56,-1),B.V,s,s,new A.ce(B.F,s,s,k,q,s,B.b2),s,s,s,B.vJ,s,s,s),B.aR,!1,s,s,s,s,s,s,s,s,s,s,s,s,s,s,new A.aGm(this,a),s,s,s,s,s,s)],m),B.ep,B.a8,B.aF,0),s,s,16,14,s,s)],m),B.at,B.aY4),s),B.cY,s,s,new A.ce(s,s,s,r,p,s,B.b2),s,s,s,s,s,s,1/0)},
 O(a){var s,r=this,q=r.d
