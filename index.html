@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
-<link rel="icon" type="image/png" href="logo.png" />
-<link rel="apple-touch-icon" href="logo.png" />
+<link rel="icon" type="image/png" href="logo.png?v=2" />
+<link rel="apple-touch-icon" href="logo.png?v=2" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
     <!-- Panel kiri: brand story, cuma tampil di layar lebar (lihat CSS). -->
     <div class="auth-story">
       <div class="brand-mark auth-story-mark">
-        <img src="logo.png" alt="" />
+        <img src="logo.png?v=2" alt="" />
       </div>
       <h2 class="auth-story-title">Resik<br/>Solusi Pintar Kelola Bank Sampah Sekolah.</h2>
       <p class="auth-story-text">Catat setoran &amp; penarikan, pantau stok sampah, dan kirim pengumuman — semuanya sinkron realtime ke aplikasi nasabah.</p>
@@ -52,7 +52,7 @@
     <!-- Panel kanan: kartu login, selalu tampil. -->
     <div class="auth-card">
       <div class="brand-mark auth-brand-mark">
-        <img src="logo.png" alt="Resik For School" />
+        <img src="logo.png?v=2" alt="Resik For School" />
       </div>
       <h1 class="auth-title">Resik For School</h1>
       <p class="auth-subtitle">Masuk ke panel admin pakai akun Google yang terdaftar.</p>
@@ -85,7 +85,7 @@
     </button>
     <div class="brand">
       <div class="brand-mark">
-        <img src="logo.png" alt="Resik For School" />
+        <img src="logo.png?v=2" alt="Resik For School" />
       </div>
       <div class="brand-name">Resik<span>For School</span></div>
     </div>
@@ -97,7 +97,7 @@
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-mark">
-        <img src="logo.png" alt="Resik For School" />
+        <img src="logo.png?v=2" alt="Resik For School" />
       </div>
       <div class="brand-name">Resik<span>For School</span></div>
     </div>
@@ -604,11 +604,26 @@
             <input type="text" id="wasteOutReceiver" class="text-input" placeholder="Contoh: Pak Budi / Pengepul A" />
           </div>
         </div>
+        <div class="field-row" style="margin-top:14px">
+          <div>
+            <label class="field-label" for="wasteOutMode">Cara hitung uang</label>
+            <select id="wasteOutMode" class="select-input">
+              <option value="perkg">Per kg (harga jual tiap kategori)</option>
+              <option value="borongan">Borongan / gabrukan (satu total uang untuk semua)</option>
+            </select>
+          </div>
+          <div id="wasteOutBoronganWrap" style="display:none">
+            <label class="field-label" for="wasteOutBoronganTotal">Total uang yang diterima (Rp)</label>
+            <input type="number" id="wasteOutBoronganTotal" min="0" step="1" class="text-input" placeholder="Contoh: 150000" />
+          </div>
+        </div>
         <div class="section-row" style="margin-top:14px">
           <label class="field-label" style="margin:0">Sampah yang dikeluarkan</label>
           <button type="button" id="btnTambahWasteOut" class="link-btn">+ Tambah kategori</button>
         </div>
         <div id="wasteOutItems" class="multi-items"></div>
+        <p class="empty-note" id="wasteOutModeHint" style="margin:8px 0 0;display:none">Mode borongan: isi kategori dan berat hasil sortir. Total uang dibagi ke tiap kategori sebanding berat × harga jual standarnya, lalu otomatis tercatat sebagai pendapatan per kategori.</p>
+        <div id="wasteOutStockImpact" class="empty-note" style="margin-top:12px"></div>
         <label class="field-label" for="wasteOutNote" style="margin-top:14px">Catatan</label>
         <textarea id="wasteOutNote" class="text-input" rows="3" placeholder="Contoh: Penimbangan dilakukan di gudang pengepul."></textarea>
         <div class="total-row" style="margin-top:14px">
@@ -630,7 +645,7 @@
         <div class="table-scroll">
           <table class="data-table">
             <thead>
-              <tr><th>Kategori</th><th>Total Terkumpul</th><th>Nilai Modal<br/><small>harga beli</small></th><th>Potensi Nilai Jual<br/><small>harga jual sekarang</small></th></tr>
+              <tr><th>Kategori</th><th>Stok Saat Ini<br/><small>setor − dijual</small></th><th>Nilai Modal<br/><small>harga beli</small></th><th>Potensi Nilai Jual<br/><small>harga jual sekarang</small></th></tr>
             </thead>
             <tbody id="tableStok"></tbody>
           </table>
@@ -933,6 +948,6 @@
 <script src="https://unpkg.com/html5-qrcode" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

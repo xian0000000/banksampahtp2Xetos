@@ -291,7 +291,7 @@ let pdfLogoDataUrl = null;
 
 async function preloadPdfLogo() {
   try {
-    const res = await fetch("logo.png");
+    const res = await fetch("logo.png?v=2");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
     pdfLogoDataUrl = await new Promise((resolve, reject) => {
@@ -2126,26 +2126,16 @@ document.getElementById("btnSimpanSemuaKategori").addEventListener("click", asyn
 // ============================================================================
 
 function renderStokTable(flat) {
-  const dayKeys = new Set(last30Days().map(isoDate));
-  const setorAll = flat.filter((t) =>
-    t.tipe === "Setor" && dayKeys.has(t.tanggal?.slice(0, 10)),
-  );
-  const wasteOutAll = flat.filter((t) =>
-    (t.isWasteOut || t.tipe === "Pengeluaran Sampah") && dayKeys.has(t.tanggal?.slice(0, 10)),
-  );
-
   document.getElementById(
     "tableStok",
   ).innerHTML =
     cache.kategori
       .map((k) => {
-        const masukKg = setorAll.reduce((sum, t) => sum + getSetorItems(t)
-          .filter((item) => item.kategori === k.nama)
-          .reduce((sub, item) => sub + (Number(item.berat_kg) || 0), 0), 0);
-        const keluarKg = wasteOutAll.reduce((sum, t) => sum + getWasteOutItems(t)
-          .filter((item) => item.kategori === k.nama)
-          .reduce((sub, item) => sub + (Number(item.berat_kg) || 0), 0), 0);
-        const totalKg = Math.max(0, masukKg - keluarKg);
+        // Stok = SEMUA setoran − SEMUA yang sudah dijual, sepanjang waktu
+        // (sama dengan donut & validasi stok saat menjual). Dulu hanya 30
+        // hari terakhir, jadi sampah yang disetor lebih lama tidak terhitung
+        // dan pengurangan hasil jual bisa "hilang" dari tabel.
+        const totalKg = Math.max(0, stokTersediaKg(k.nama, flat));
 
         const nilai =
           totalKg * k.harga;
@@ -2217,7 +2207,12 @@ function wasteOutItemDetails(tx) {
       item.modal_per_kg != null && Number.isFinite(Number(item.modal_per_kg))
         ? Number(item.modal_per_kg)
         : avgModalPerKg(item.kategori, tx.tanggal);
-    const nilai = kg * hargaJual;
+    // Penjualan borongan: uang per kategori adalah bagian dari satu total,
+    // jadi pakai nominal bulat yang tersimpan (jumlahnya persis = total
+    // borongan) dan bukan berat × harga/kg turunan.
+    const borongan = tx?.mode_harga === "borongan";
+    const nilai =
+      borongan && hasNumber(item.pendapatan_rp) ? Number(item.pendapatan_rp) : kg * hargaJual;
     const modal = kg * modalPerKg;
     return {
       kategori: item.kategori || "Lainnya",
@@ -2228,6 +2223,7 @@ function wasteOutItemDetails(tx) {
       modal,
       laba: nilai - modal,
       estimasi: !tercatat,
+      borongan,
     };
   });
 }
@@ -2254,9 +2250,10 @@ function wasteOutSummary(tx) {
 function wasteOutRincianHtml(details) {
   if (!details.length) return "-";
   return details
-    .map(
-      (d) =>
-        `<div class="rincian-line">${escapeHtml(d.kategori)} ${formatKg(d.kg)} × <strong>${formatRp(d.hargaJual)}</strong>/kg${
+    .map((d) =>
+      d.borongan
+        ? `<div class="rincian-line">${escapeHtml(d.kategori)} ${formatKg(d.kg)} → <strong>${formatRp(d.nilai)}</strong> <small>(bagian borongan)</small></div>`
+        : `<div class="rincian-line">${escapeHtml(d.kategori)} ${formatKg(d.kg)} × <strong>${formatRp(d.hargaJual)}</strong>/kg${
           d.estimasi
             ? ' <span class="estimasi-tag" title="Harga jual saat itu tidak tercatat — memakai harga jual kategori saat ini">*</span>'
             : ""
@@ -2450,7 +2447,9 @@ function downloadWasteOutTransactionPdf(tx) {
     doc.setFontSize(8);
     doc.text(`${d.kategori}${d.estimasi ? " *" : ""}`, margin + 3, y + 5);
     doc.text(formatKg(d.kg), margin + 60, y + 5);
-    doc.text(formatRp(d.hargaJual), margin + 100, y + 5);
+    // Borongan: harga/kg cuma turunan dari pembagian total, jadi yang
+    // ditampilkan nominal bagian per kategori saja.
+    doc.text(d.borongan ? "-" : formatRp(d.hargaJual), margin + 100, y + 5);
     doc.text(formatRp(d.nilai), margin + 145, y + 5);
     y += 7;
   });
@@ -2463,6 +2462,13 @@ function downloadWasteOutTransactionPdf(tx) {
   doc.text(formatRp(totalNilai), margin + 145, y + 5);
   doc.setFont(undefined, "normal");
   y += 9;
+
+  if (details.some((d) => d.borongan)) {
+    doc.setFontSize(7);
+    doc.setTextColor(120, 130, 125);
+    doc.text("Dijual borongan: total uang dari pengepul dibagi ke tiap kategori sebanding berat x harga jual standar.", margin, y);
+    y += 5;
+  }
 
   if (adaEstimasi) {
     doc.setFontSize(7);
@@ -3950,6 +3956,7 @@ async function showView(name) {
     renderStokTable(
       cache.flat,
     );
+    kalkulasiWasteOut();
     renderWasteOutHistory(
       cache.flat,
     );
@@ -4053,6 +4060,39 @@ const wasteOutDateEl = document.getElementById("wasteOutDate");
 const wasteOutReceiverEl = document.getElementById("wasteOutReceiver");
 const wasteOutNoteEl = document.getElementById("wasteOutNote");
 const wasteOutTotalEl = document.getElementById("wasteOutTotal");
+const wasteOutModeEl = document.getElementById("wasteOutMode");
+const wasteOutBoronganWrapEl = document.getElementById("wasteOutBoronganWrap");
+const wasteOutBoronganTotalEl = document.getElementById("wasteOutBoronganTotal");
+const wasteOutModeHintEl = document.getElementById("wasteOutModeHint");
+const wasteOutStockImpactEl = document.getElementById("wasteOutStockImpact");
+
+// Dua cara menghitung uang hasil jual:
+//  - "perkg"    : tiap kategori punya harga jual/kg sendiri (default lama).
+//  - "borongan" : lapak bayar SATU total untuk semua (mis. gabrukan yang
+//                 disortir pengepul jadi banyak kategori). Total itu dibagi ke
+//                 tiap kategori sebanding berat × harga jual standar kategori
+//                 (kalau semua harga standar 0, dibagi sebanding berat saja).
+function wasteOutMode() {
+  return wasteOutModeEl?.value === "borongan" ? "borongan" : "perkg";
+}
+
+function wasteOutBoronganTotal() {
+  const v = parseFloat(wasteOutBoronganTotalEl?.value);
+  return Number.isFinite(v) ? v : NaN;
+}
+
+// Bagi `totalRp` ke tiap item. Hasilnya array bagian (Rp, belum dibulatkan)
+// dengan urutan sama seperti `items`; jumlahnya selalu = totalRp.
+function alokasiBorongan(items, totalRp) {
+  if (!items.length) return [];
+  let bobot = items.map((i) => i.berat_kg * hargaJualKategoriOf(i.kategori));
+  let sum = bobot.reduce((a, b) => a + b, 0);
+  if (!(sum > 0)) {
+    bobot = items.map((i) => i.berat_kg);
+    sum = bobot.reduce((a, b) => a + b, 0);
+  }
+  return bobot.map((w) => (sum > 0 ? (totalRp * w) / sum : 0));
+}
 
 // Harga jual per kg default-nya diambil dari harga jual kategori, tapi bisa
 // diubah per baris — harga lapak di hari penjualan sering beda dari harga
@@ -4066,7 +4106,10 @@ function wasteOutRowHtml(selected = "", berat = "", harga = "") {
       ${cache.kategori.map((k) => `<option value="${escapeHtml(k.nama)}" ${k.nama === pilih ? "selected" : ""}>${escapeHtml(k.nama)} — jual ${formatRp(hargaJualKategoriOf(k.nama))}/kg</option>`).join("")}
     </select>
     <input type="number" min="0.01" step="0.01" class="text-input waste-out-berat" value="${berat}" placeholder="Kg" />
-    <input type="number" min="0" step="1" class="text-input waste-out-harga" value="${hargaJual}" placeholder="Harga jual/kg" title="Harga jual per kg ke lapak pada transaksi ini" />
+    <div class="waste-out-harga-cell">
+      <input type="number" min="0" step="1" class="text-input waste-out-harga" value="${hargaJual}" placeholder="Harga jual/kg" title="Harga jual per kg ke lapak pada transaksi ini" />
+      <strong class="waste-out-dapat" style="display:none" title="Bagian uang untuk kategori ini"></strong>
+    </div>
     <button type="button" class="link-btn is-danger waste-out-remove">Hapus</button>
   </div>`;
 }
@@ -4085,24 +4128,94 @@ function getCurrentWasteOutItems() {
         // 0 itu sah; yang tidak sah hanya kolom kosong atau minus.
         harga_jual_per_kg: Number.isFinite(hargaRaw) ? hargaRaw : 0,
         harga_kosong: !Number.isFinite(hargaRaw),
+        row, // hanya untuk UI; tidak pernah ikut disimpan ke database
       };
     })
     .filter((item) => item.kategori && item.berat_kg > 0);
 }
 
-function kalkulasiWasteOut() {
+// Item form + uang yang DITERIMA per baris (`diterima_rp`) sesuai mode.
+// Mode borongan: harga_jual_per_kg diturunkan dari bagian total borongan,
+// supaya semua laporan (riwayat, PDF, laba) yang membaca berat × harga/kg
+// otomatis ikut benar.
+function resolveWasteOutItems() {
   const items = getCurrentWasteOutItems();
+  if (wasteOutMode() !== "borongan") {
+    return items.map((item) => ({
+      ...item,
+      diterima_rp: item.berat_kg * item.harga_jual_per_kg,
+    }));
+  }
+  const total = wasteOutBoronganTotal();
+  const bagian = alokasiBorongan(items, Number.isFinite(total) ? total : 0);
+  return items.map((item, idx) => ({
+    ...item,
+    harga_jual_per_kg: bagian[idx] / item.berat_kg,
+    harga_kosong: false,
+    diterima_rp: bagian[idx],
+  }));
+}
+
+// Tampilan form mengikuti mode: borongan menyembunyikan kolom harga/kg dan
+// menampilkan bagian uang tiap kategori sebagai gantinya.
+function syncWasteOutModeUi() {
+  const borongan = wasteOutMode() === "borongan";
+  if (wasteOutBoronganWrapEl) wasteOutBoronganWrapEl.style.display = borongan ? "" : "none";
+  if (wasteOutModeHintEl) wasteOutModeHintEl.style.display = borongan ? "" : "none";
+  document.querySelectorAll(".waste-out-row").forEach((row) => {
+    const harga = row.querySelector(".waste-out-harga");
+    const dapat = row.querySelector(".waste-out-dapat");
+    if (harga) harga.style.display = borongan ? "none" : "";
+    if (dapat) dapat.style.display = borongan ? "" : "none";
+  });
+}
+
+// "Sampah apa saja yang berkurang": stok sekarang -> stok sesudah dijual,
+// per kategori (baris kategori yang sama dijumlahkan).
+function renderWasteOutStockImpact(items) {
+  if (!wasteOutStockImpactEl) return;
+  const diminta = {};
+  items.forEach((item) => {
+    diminta[item.kategori] = (diminta[item.kategori] || 0) + item.berat_kg;
+  });
+  const rows = Object.entries(diminta);
+  if (!rows.length) {
+    wasteOutStockImpactEl.innerHTML = "Isi kategori dan berat untuk melihat stok yang akan berkurang.";
+    return;
+  }
+  wasteOutStockImpactEl.innerHTML =
+    '<strong>Stok yang akan berkurang</strong>' +
+    rows
+      .map(([kategori, kg]) => {
+        const stok = stokTersediaKg(kategori);
+        const sisa = Math.round((stok - kg) * 100) / 100;
+        const kurang = sisa < 0;
+        return `<div class="rincian-line"${kurang ? ' style="color:#B04A3B"' : ""}>${escapeHtml(kategori)}: ${formatKg(stok)} → <strong>${formatKg(Math.max(0, sisa))}</strong> (−${formatKg(kg)})${kurang ? ` — stok kurang ${formatKg(-sisa)}` : ""}</div>`;
+      })
+      .join("");
+}
+
+function kalkulasiWasteOut() {
+  syncWasteOutModeUi();
+  const items = resolveWasteOutItems();
   const total = items.reduce((sum, item) => sum + item.berat_kg, 0);
   if (wasteOutTotalEl) wasteOutTotalEl.textContent = formatKg(total);
+
+  // Bagian uang per baris (hanya tampil di mode borongan).
+  document.querySelectorAll(".waste-out-row .waste-out-dapat").forEach((el) => {
+    el.textContent = "";
+  });
+  items.forEach((item) => {
+    const el = item.row?.querySelector(".waste-out-dapat");
+    if (el) el.textContent = `Dapat ${formatRp(item.diterima_rp)}`;
+  });
+  renderWasteOutStockImpact(items);
 
   // Pratinjau pendapatan & laba sebelum disimpan.
   const tanggal = wasteOutDateEl?.value
     ? `${wasteOutDateEl.value}T23:59:59`
     : new Date().toISOString();
-  const pendapatan = items.reduce(
-    (sum, item) => sum + item.berat_kg * item.harga_jual_per_kg,
-    0,
-  );
+  const pendapatan = items.reduce((sum, item) => sum + item.diterima_rp, 0);
   const modal = items.reduce(
     (sum, item) => sum + item.berat_kg * avgModalPerKg(item.kategori, tanggal),
     0,
@@ -4155,6 +4268,8 @@ function initWasteOutForm() {
     kalkulasiWasteOut();
   });
   wasteOutDateEl?.addEventListener("change", kalkulasiWasteOut);
+  wasteOutModeEl?.addEventListener("change", kalkulasiWasteOut);
+  wasteOutBoronganTotalEl?.addEventListener("input", kalkulasiWasteOut);
   wasteOutItemsEl.addEventListener("click", (event) => {
     const removeBtn = event.target.closest(".waste-out-remove");
     if (!removeBtn) return;
@@ -4171,10 +4286,13 @@ function initWasteOutForm() {
 
   document.getElementById("btnTambahWasteOut")?.addEventListener("click", () => {
     wasteOutItemsEl.insertAdjacentHTML("beforeend", wasteOutRowHtml());
+    kalkulasiWasteOut();
   });
 
   document.getElementById("btnSimpanWasteOut")?.addEventListener("click", async () => {
-    const items = getCurrentWasteOutItems();
+    const items = resolveWasteOutItems();
+    const borongan = wasteOutMode() === "borongan";
+    const totalBorongan = wasteOutBoronganTotal();
     const totalKg = items.reduce((sum, item) => sum + item.berat_kg, 0);
     const tanggalInput = wasteOutDateEl?.value;
     const receiver = wasteOutReceiverEl?.value.trim() || "";
@@ -4192,7 +4310,12 @@ function initWasteOutForm() {
       alert("Pengepul / penerima wajib diisi.");
       return;
     }
-    if (items.some((item) => item.harga_kosong || item.harga_jual_per_kg < 0)) {
+    if (borongan) {
+      if (!Number.isFinite(totalBorongan) || totalBorongan < 0) {
+        alert("Isi total uang yang diterima dari pengepul. Boleh 0, tapi tidak boleh kosong atau minus.");
+        return;
+      }
+    } else if (items.some((item) => item.harga_kosong || item.harga_jual_per_kg < 0)) {
       alert("Isi harga jual per kg untuk setiap kategori yang dikeluarkan. Boleh 0, tapi tidak boleh kosong atau minus.");
       return;
     }
@@ -4235,10 +4358,21 @@ function initWasteOutForm() {
           berat_kg: item.berat_kg,
           harga_jual_per_kg: item.harga_jual_per_kg,
           modal_per_kg: modalPerKg,
-          pendapatan_rp: Math.round(item.berat_kg * item.harga_jual_per_kg),
+          pendapatan_rp: Math.round(item.diterima_rp),
           modal_rp: Math.round(item.berat_kg * modalPerKg),
         };
       });
+      if (borongan && itemsSnapshot.length) {
+        // Pembulatan per kategori bisa membuat jumlahnya meleset beberapa
+        // rupiah dari total yang benar-benar diterima; selisihnya ditaruh di
+        // baris terbesar supaya jumlah pendapatan persis = total borongan.
+        const selisih =
+          Math.round(totalBorongan) - itemsSnapshot.reduce((s, i) => s + i.pendapatan_rp, 0);
+        if (selisih !== 0) {
+          const terbesar = itemsSnapshot.reduce((a, b) => (b.pendapatan_rp > a.pendapatan_rp ? b : a));
+          terbesar.pendapatan_rp += selisih;
+        }
+      }
       const pendapatanRp = itemsSnapshot.reduce((sum, i) => sum + i.pendapatan_rp, 0);
       const modalRp = itemsSnapshot.reduce((sum, i) => sum + i.modal_rp, 0);
 
@@ -4252,6 +4386,8 @@ function initWasteOutForm() {
         items: itemsSnapshot,
         berat_kg: totalKg,
         total_rp: 0,
+        mode_harga: borongan ? "borongan" : "per_kg",
+        ...(borongan ? { total_borongan_rp: Math.round(totalBorongan) } : {}),
         pendapatan_rp: pendapatanRp,
         modal_rp: modalRp,
         laba_rp: pendapatanRp - modalRp,
@@ -4264,6 +4400,7 @@ function initWasteOutForm() {
       if (wasteOutReceiverEl) wasteOutReceiverEl.value = "";
       if (wasteOutNoteEl) wasteOutNoteEl.value = "";
       if (wasteOutDateEl) wasteOutDateEl.value = isoDate(new Date());
+      if (wasteOutBoronganTotalEl) wasteOutBoronganTotalEl.value = "";
       resetWasteOutItems();
       kalkulasiWasteOut();
       await loadDashboard();
