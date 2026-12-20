@@ -4509,6 +4509,7 @@ function initWasteOutForm() {
       await loadDashboard();
       renderStokTable(cache.flat);
       renderWasteOutHistory(cache.flat);
+      setStokTab("stok"); // langsung lihat stok yang sudah berkurang
     } catch (err) {
       console.error(err);
       alert("Gagal menyimpan pengeluaran sampah. Cek koneksi atau rules Firebase.");
@@ -4762,6 +4763,7 @@ function initPemilahanForm() {
       kalkulasiPilah();
       renderStokTable(cache.flat);
       renderPemilahanHistory();
+      setStokTab("stok"); // langsung lihat stok yang sudah berubah
     } catch (err) {
       console.error(err);
       alert("Gagal menyimpan pemilahan. Cek koneksi atau rules Firebase.");
@@ -4804,6 +4806,41 @@ function initPemilahanForm() {
 }
 
 initPemilahanForm();
+
+// ============================================================================
+// Tab menu Stok Sampah: Stok | Pilah | Jual | Riwayat
+// Hanya mengatur panel mana yang tampil; form dan logikanya tidak berubah.
+// ============================================================================
+
+let stokTabAktif = "stok";
+
+function setStokTab(name) {
+  const tabs = ["stok", "pilah", "jual", "riwayat"];
+  stokTabAktif = tabs.includes(name) ? name : "stok";
+
+  document.querySelectorAll("[data-stok-tab]").forEach((el) => {
+    el.classList.toggle("is-hidden-tab", el.dataset.stokTab !== stokTabAktif);
+  });
+  document.querySelectorAll("#stokTabs [data-stok-go]").forEach((btn) => {
+    const aktif = btn.dataset.stokGo === stokTabAktif;
+    btn.classList.toggle("is-active", aktif);
+    btn.setAttribute("aria-selected", aktif ? "true" : "false");
+  });
+
+  // Segarkan isi tab yang baru dibuka supaya stok/riwayat selalu terbaru.
+  if (stokTabAktif === "stok") renderStokTable(cache.flat);
+  if (stokTabAktif === "pilah") refreshPemilahanForm();
+  if (stokTabAktif === "jual") kalkulasiWasteOut();
+  if (stokTabAktif === "riwayat") {
+    renderWasteOutHistory(cache.flat);
+    renderPemilahanHistory();
+  }
+}
+
+document.getElementById("stokTabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-stok-go]");
+  if (btn) setStokTab(btn.dataset.stokGo);
+});
 
 // ============================================================================
 // Transaksi

@@ -2801,3 +2801,116 @@ body{background:var(--ui-bg)!important;color:var(--ui-ink)!important;font-family
 
 .tx-action-row { display:flex; gap:10px; }
 .tx-action-row .btn-primary { flex:1; width:auto; }
+
+/* ============================================================================
+   Animasi grafik (garis + donut) — hanya grafik, elemen lain tidak disentuh.
+   Kelas .nofx dipasang saat render ulang dengan data yang sama supaya grafik
+   tidak menggambar ulang tiap sinkronisasi.
+   ============================================================================ */
+
+/* Garis tergambar pelan dari kiri ke kanan */
+.chart-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 1.7s cubic-bezier(.35, .1, .25, 1) .1s forwards;
+}
+.chart-line--2 { animation-delay: .3s; }
+@keyframes chart-draw { to { stroke-dashoffset: 0; } }
+
+/* Area di bawah garis memudar masuk setelah garis hampir selesai */
+.chart-area {
+  opacity: 0;
+  animation: chart-fade 1s ease-out 1.1s forwards;
+}
+.chart-area--2 { animation-delay: 1.3s; }
+@keyframes chart-fade { to { opacity: 1; } }
+
+/* Titik sorotan membesar (memantul sedikit) saat garis sampai di posisinya */
+.chart-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: chart-pop .5s cubic-bezier(.3, 1.6, .5, 1) forwards;
+}
+@keyframes chart-pop { to { transform: scale(1); } }
+
+/* Cincin berdenyut di titik terakhir (data terbaru) */
+.chart-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: chart-ping 1.8s ease-out infinite;
+}
+@keyframes chart-ping {
+  0%   { transform: scale(1); opacity: .45; }
+  70%, 100% { transform: scale(3); opacity: 0; }
+}
+
+/* Donut: irisan menyapu berurutan (delay/durasi diisi dari JS) */
+.donut-seg {
+  animation-name: donut-sweep;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes donut-sweep {
+  from { stroke-dasharray: 0 var(--c); }
+  to   { stroke-dasharray: var(--d) var(--rest); }
+}
+
+/* Render ulang tanpa perubahan data / pengguna memilih kurangi gerakan:
+   langsung tampil final, tanpa animasi */
+.nofx .chart-line, .nofx.chart-figure .chart-line { animation: none; stroke-dashoffset: 0; }
+.nofx .chart-area { animation: none; opacity: 1; }
+.nofx .chart-dot  { animation: none; transform: none; }
+.nofx .chart-ping { animation: none; opacity: 0; }
+.nofx .donut-seg  { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-line { animation: none; stroke-dashoffset: 0; }
+  .chart-area { animation: none; opacity: 1; }
+  .chart-dot  { animation: none; transform: none; }
+  .chart-ping { animation: none; opacity: 0; }
+  .donut-seg  { animation: none; }
+}
+
+/* ============================================================================
+   Tab menu Stok Sampah: Stok | Pilah | Jual | Riwayat
+   ============================================================================ */
+.stok-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 5px;
+  background: #f1f5f2;
+  border: 1px solid #e2e9e4;
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.stok-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #66746d;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 20px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.stok-tab:hover { color: #1e7a4c; }
+.stok-tab.is-active {
+  background: #fff;
+  color: #124b34;
+  box-shadow: 0 1px 4px rgba(18, 75, 52, .14);
+}
+.stok-tab:focus-visible { outline: 2px solid #1e7a4c; outline-offset: 2px; }
+.is-hidden-tab { display: none !important; }
+@media (max-width: 560px) {
+  .stok-tabs { width: 100%; }
+  .stok-tab { flex: 1; padding: 8px 10px; }
+}

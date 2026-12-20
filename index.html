@@ -589,7 +589,13 @@
           <div class="main-subtitle">Stok per kategori, pemilahan, dan pengeluaran sampah</div>
         </div>
       </div>
-      <div class="panel" style="margin-bottom:16px" id="panelPemilahan">
+      <div class="stok-tabs" id="stokTabs" role="tablist" aria-label="Menu stok sampah">
+        <button type="button" class="stok-tab is-active" role="tab" aria-selected="true" data-stok-go="stok">Stok</button>
+        <button type="button" class="stok-tab" role="tab" aria-selected="false" data-stok-go="pilah">Pilah</button>
+        <button type="button" class="stok-tab" role="tab" aria-selected="false" data-stok-go="jual">Jual</button>
+        <button type="button" class="stok-tab" role="tab" aria-selected="false" data-stok-go="riwayat">Riwayat</button>
+      </div>
+      <div class="panel is-hidden-tab" style="margin-bottom:16px" id="panelPemilahan" data-stok-tab="pilah">
         <div class="panel-head">
           <span class="panel-title">Pemilahan Sampah</span>
           <span class="stat-label" style="margin:0">Pilah sampah gabrukan (atau kategori lain) menjadi beberapa kategori. Stok sampah yang dipilah berkurang, stok tiap kategori hasil bertambah. Tidak ada uang yang berpindah.</span>
@@ -635,7 +641,7 @@
         <button id="btnSimpanPilah" class="btn btn-primary" style="margin-top:14px">Simpan Pemilahan</button>
       </div>
 
-      <div class="panel" style="margin-bottom:16px">
+      <div class="panel is-hidden-tab" style="margin-bottom:16px" data-stok-tab="jual">
         <div class="panel-head">
           <span class="panel-title">Pengeluaran Sampah</span>
           <span class="stat-label" style="margin:0">Catat sampah yang dijual ke lapak/pengepul. Harga jual per kg bisa disesuaikan dengan harga hari itu dan akan tersimpan di riwayat.</span>
@@ -687,7 +693,7 @@
         <button id="btnSimpanWasteOut" class="btn btn-primary" style="margin-top:14px">Simpan Pengeluaran Sampah</button>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-stok-tab="stok">
         <div class="table-scroll">
           <table class="data-table">
             <thead>
@@ -698,7 +704,7 @@
         </div>
       </div>
 
-      <div class="panel report-toolbar" style="margin-top:16px">
+      <div class="panel report-toolbar is-hidden-tab" style="margin-top:16px" data-stok-tab="riwayat">
         <div>
           <p class="field-label">Riwayat Pengeluaran Sampah</p>
           <p class="empty-note" style="margin:0" id="wasteOutHistorySummary">Memuat riwayat…</p>
@@ -706,7 +712,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel is-hidden-tab" data-stok-tab="riwayat">
         <div class="table-scroll">
           <table class="data-table data-table--wide">
             <thead>
@@ -717,7 +723,7 @@
         </div>
       </div>
 
-      <div class="panel report-toolbar" style="margin-top:16px">
+      <div class="panel report-toolbar is-hidden-tab" style="margin-top:16px" data-stok-tab="riwayat">
         <div>
           <p class="field-label">Riwayat Pemilahan Sampah</p>
           <p class="empty-note" style="margin:0" id="pemilahanHistorySummary">Memuat riwayat…</p>
@@ -725,7 +731,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel is-hidden-tab" data-stok-tab="riwayat">
         <div class="table-scroll">
           <table class="data-table data-table--wide">
             <thead>
