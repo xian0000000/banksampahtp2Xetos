@@ -586,9 +586,55 @@
       <div class="main-header">
         <div>
           <div class="main-title">Stok Sampah</div>
-          <div class="main-subtitle">Total berat terkumpul per kategori</div>
+          <div class="main-subtitle">Stok per kategori, pemilahan, dan pengeluaran sampah</div>
         </div>
       </div>
+      <div class="panel" style="margin-bottom:16px" id="panelPemilahan">
+        <div class="panel-head">
+          <span class="panel-title">Pemilahan Sampah</span>
+          <span class="stat-label" style="margin:0">Pilah sampah gabrukan (atau kategori lain) menjadi beberapa kategori. Stok sampah yang dipilah berkurang, stok tiap kategori hasil bertambah. Tidak ada uang yang berpindah.</span>
+        </div>
+        <div class="field-row">
+          <div>
+            <label class="field-label" for="pilahDate">Tanggal</label>
+            <input type="date" id="pilahDate" class="text-input" />
+          </div>
+          <div>
+            <label class="field-label" for="pilahNote">Catatan</label>
+            <input type="text" id="pilahNote" class="text-input" placeholder="Contoh: dipilah bareng anggota, Sabtu pagi" />
+          </div>
+        </div>
+        <div class="field-row" style="margin-top:14px">
+          <div>
+            <label class="field-label" for="pilahSumber">Sampah yang dipilah</label>
+            <select id="pilahSumber" class="select-input"></select>
+          </div>
+          <div>
+            <label class="field-label" for="pilahSumberKg">Berat yang dipilah (kg)</label>
+            <input type="number" id="pilahSumberKg" min="0.01" step="0.01" class="text-input" placeholder="Contoh: 50" />
+          </div>
+        </div>
+        <div class="section-row" style="margin-top:8px">
+          <span class="empty-note" id="pilahStokInfo" style="margin:0"></span>
+          <button type="button" id="btnPilahSemua" class="link-btn">Pakai semua stok</button>
+        </div>
+        <div class="section-row" style="margin-top:14px">
+          <label class="field-label" style="margin:0">Hasil pilahan (jadi kategori apa, berapa kg)</label>
+          <button type="button" id="btnTambahPilah" class="link-btn">+ Tambah kategori</button>
+        </div>
+        <div id="pilahItems" class="multi-items"></div>
+        <div id="pilahImpact" class="empty-note" style="margin-top:12px"></div>
+        <div class="total-row" style="margin-top:14px">
+          <span class="stat-label" style="margin:0">Total hasil pilahan</span>
+          <span class="amount" id="pilahTotalHasil">0 kg</span>
+        </div>
+        <div class="total-row" style="margin-top:8px">
+          <span class="stat-label" style="margin:0">Residu / tidak terpakai</span>
+          <span class="amount" id="pilahResidu">0 kg</span>
+        </div>
+        <button id="btnSimpanPilah" class="btn btn-primary" style="margin-top:14px">Simpan Pemilahan</button>
+      </div>
+
       <div class="panel" style="margin-bottom:16px">
         <div class="panel-head">
           <span class="panel-title">Pengeluaran Sampah</span>
@@ -667,6 +713,25 @@
               <tr><th>Tanggal</th><th>Pengepul / Penerima</th><th>Rincian &amp; Harga Jual</th><th>Total Berat</th><th>Pendapatan</th><th>Laba</th><th>Catatan</th><th></th></tr>
             </thead>
             <tbody id="tableWasteOutHistory"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel report-toolbar" style="margin-top:16px">
+        <div>
+          <p class="field-label">Riwayat Pemilahan Sampah</p>
+          <p class="empty-note" style="margin:0" id="pemilahanHistorySummary">Memuat riwayat…</p>
+          <p class="empty-note" style="margin:4px 0 0">Menghapus catatan pemilahan mengembalikan stok seperti sebelum dipilah. Tidak bisa dihapus kalau hasil pilahannya sudah dijual.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="table-scroll">
+          <table class="data-table data-table--wide">
+            <thead>
+              <tr><th>Tanggal</th><th>Sampah Dipilah</th><th>Hasil Pilahan</th><th>Residu</th><th>Catatan</th><th></th></tr>
+            </thead>
+            <tbody id="tablePemilahanHistory"></tbody>
           </table>
         </div>
       </div>

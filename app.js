@@ -214,10 +214,20 @@ function hargaJualKategoriOf(nama) {
 
 // Modal per kg = rata-rata tertimbang harga beli semua setoran kategori itu
 // sampai tanggal penjualan. Dipakai untuk menghitung laba.
-function avgModalPerKg(kategori, tanggalIso, flat = cache.flat) {
+function avgModalPerKg(kategori, tanggalIso, flat = cache.flat, pemilahan = cache.pemilahan || []) {
   const batas = tanggalIso ? new Date(tanggalIso) : new Date();
   let kgTotal = 0;
   let rpTotal = 0;
+  // Hasil pemilahan ikut sebagai "pembelian" dengan modal turunan dari
+  // sampah sumbernya (disimpan di tiap item hasil saat pemilahan dicatat).
+  pemilahan.forEach((p) => {
+    if (!p.tanggal || new Date(p.tanggal) > batas) return;
+    pemilahanHasil(p).forEach((item) => {
+      if (item.kategori !== kategori) return;
+      kgTotal += item.berat_kg;
+      rpTotal += item.berat_kg * (Number(item.modal_per_kg) || 0);
+    });
+  });
   (flat || []).forEach((t) => {
     if (t.tipe !== "Setor" || !t.tanggal) return;
     if (new Date(t.tanggal) > batas) return;
@@ -669,6 +679,15 @@ function renderStokDonut(flat) {
       });
     });
 
+  // Pemilahan: kurangi kategori sumber, tambahkan kategori hasil pilahan.
+  (cache.pemilahan || []).forEach((p) => {
+    const sumber = p.sumber_kategori || "Lainnya";
+    totals[sumber] = (totals[sumber] || 0) - (Number(p.sumber_kg) || 0);
+    pemilahanHasil(p).forEach((item) => {
+      totals[item.kategori] = (totals[item.kategori] || 0) + item.berat_kg;
+    });
+  });
+
   // Kategori yang stoknya sudah habis/negatif (dikeluarkan semua) tidak perlu
   // muncul di grafik.
   Object.keys(totals).forEach((kategori) => {
@@ -698,8 +717,15 @@ function renderStokDonut(flat) {
       const fraction = value / totalKgForFraction;
       const dash = fraction * circumference;
 
+      // Irisan menyapu berurutan: mulai tepat saat irisan sebelumnya selesai
+      // dan durasinya sebanding ukurannya, jadi terlihat satu putaran utuh.
+      const SWEEP_S = 1.1;
+      const startS = (offset / circumference) * SWEEP_S;
+      const durS = Math.max(fraction * SWEEP_S, 0.05);
+
       const circle = `
         <circle
+          class="donut-seg"
           cx="${size / 2}"
           cy="${size / 2}"
           r="${radius}"
@@ -710,6 +736,7 @@ function renderStokDonut(flat) {
           stroke-dashoffset="${-offset}"
           stroke-linecap="butt"
           transform="rotate(-90 ${size / 2} ${size / 2})"
+          style="--d:${dash.toFixed(3)};--rest:${(circumference - dash).toFixed(3)};--c:${circumference.toFixed(3)};animation-delay:${startS.toFixed(3)}s;animation-duration:${durS.toFixed(3)}s"
         />
       `;
 
@@ -719,7 +746,14 @@ function renderStokDonut(flat) {
     })
     .join("");
 
-  document.getElementById("donutFigure").innerHTML = `
+  // Sama seperti grafik garis: animasi hanya jika datanya berubah.
+  const donutEl = document.getElementById("donutFigure");
+  const donutSig = JSON.stringify(entries);
+  const donutAnimate = donutEl.dataset.sig !== donutSig;
+  donutEl.dataset.sig = donutSig;
+  donutEl.classList.toggle("nofx", !donutAnimate);
+
+  donutEl.innerHTML = `
     <svg
       width="${size}"
       height="${size}"
@@ -827,13 +861,29 @@ function renderAccumulationChart(days, masukRp, tarikRp) {
   const masukArea = `${masukPath} L ${masukPoints.at(-1)?.x.toFixed(2) ?? padL},${baseY} L ${masukPoints[0]?.x.toFixed(2) ?? padL},${baseY} Z`;
   const tarikArea = `${tarikPath} L ${tarikPoints.at(-1)?.x.toFixed(2) ?? padL},${baseY} L ${tarikPoints[0]?.x.toFixed(2) ?? padL},${baseY} Z`;
 
+  // Titik sorotan muncul tepat saat garis "sampai" di posisinya (delay
+  // sebanding posisi x), titik terakhir ditambah cincin berdenyut.
   const highlightDots = (points, color) => points
-    .filter((_, i) => i === 0 || i === points.length - 1 || i === Math.floor(points.length / 2))
-    .map((p) => `<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="4" fill="#fff" stroke="${color}" stroke-width="2"><title>${formatRp(p.v)}</title></circle>`)
+    .map((p, i) => ({ p, i }))
+    .filter(({ i }) => i === 0 || i === points.length - 1 || i === Math.floor(points.length / 2))
+    .map(({ p, i }) => {
+      const delay = (0.15 + 1.5 * (i / Math.max(points.length - 1, 1))).toFixed(2);
+      const ping = i === points.length - 1
+        ? `<circle class="chart-ping" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="4" fill="${color}" style="animation-delay:${(Number(delay) + 0.4).toFixed(2)}s"/>`
+        : "";
+      return `${ping}<circle class="chart-dot" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="4" fill="#fff" stroke="${color}" stroke-width="2" style="animation-delay:${delay}s"><title>${formatRp(p.v)}</title></circle>`;
+    })
     .join("");
 
   const masukColor = "#df4b93";
   const tarikColor = "#8058b6";
+
+  // Animasi hanya diputar kalau datanya berubah (ganti tab periode, data baru,
+  // atau kembali ke Dashboard). Render ulang dengan data yang sama — misalnya
+  // saat sinkronisasi server — tidak boleh membuat grafik "menggambar ulang".
+  const sig = JSON.stringify([masukRp, tarikRp]);
+  svg.classList.toggle("nofx", svg.dataset.sig === sig);
+  svg.dataset.sig = sig;
 
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.innerHTML = `
@@ -848,10 +898,10 @@ function renderAccumulationChart(days, masukRp, tarikRp) {
       </linearGradient>
     </defs>
     ${gridLines}
-    <path d="${masukArea}" fill="url(#dashPinkFill)" stroke="none"/>
-    <path d="${tarikArea}" fill="url(#dashPurpleFill)" stroke="none"/>
-    <path d="${masukPath}" fill="none" stroke="${masukColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${tarikPath}" fill="none" stroke="${tarikColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="chart-area" d="${masukArea}" fill="url(#dashPinkFill)" stroke="none"/>
+    <path class="chart-area chart-area--2" d="${tarikArea}" fill="url(#dashPurpleFill)" stroke="none"/>
+    <path class="chart-line" pathLength="1" d="${masukPath}" fill="none" stroke="${masukColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="chart-line chart-line--2" pathLength="1" d="${tarikPath}" fill="none" stroke="${tarikColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     ${highlightDots(masukPoints, masukColor)}
     ${highlightDots(tarikPoints, tarikColor)}
     ${dayLabels}
@@ -984,7 +1034,35 @@ let cache = {
   kategori: [],
   pengumuman: [],
   bankWithdrawals: {},
+  pemilahan: [],
 };
+
+// Pemilahan (gabrukan -> beberapa kategori) disimpan di node `waste_out`
+// yang sudah ada dengan tipe "Pemilahan", jadi tidak perlu mengubah Firebase
+// Rules dan otomatis ikut sinkronisasi Server 2. Di sini dipisahkan dari
+// pengeluaran asli: pemilahan hanya memindahkan stok antar kategori, bukan
+// penjualan dan bukan transaksi nasabah, jadi TIDAK boleh masuk `flat`
+// (laporan lain menganggap apa pun selain Setor/Pengeluaran sebagai "Tarik").
+function splitPemilahan(wasteOutNode) {
+  const wasteOut = {};
+  const pemilahan = [];
+  Object.entries(wasteOutNode || {}).forEach(([txId, tx]) => {
+    if (tx?.tipe === "Pemilahan") pemilahan.push({ ...tx, txId, isPemilahan: true });
+    else wasteOut[txId] = tx;
+  });
+  pemilahan.sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+  return { wasteOut, pemilahan };
+}
+
+// Item hasil pilahan sebagai array (Firebase kadang mengubah array jadi objek).
+function pemilahanHasil(tx) {
+  const h = tx?.hasil;
+  return (Array.isArray(h) ? h : h ? Object.values(h) : []).map((i) => ({
+    ...i,
+    kategori: i.kategori || "Lainnya",
+    berat_kg: Number(i.berat_kg) || 0,
+  }));
+}
 
 async function fetchPengumuman() {
   try {
@@ -1008,7 +1086,7 @@ async function loadDashboard() {
     users,
     transactionsByUser,
     kategori,
-    wasteOut,
+    wasteOutNode,
     pengumuman,
     bankWithdrawals,
   ] = await Promise.all([
@@ -1019,6 +1097,8 @@ async function loadDashboard() {
     fetchPengumuman(),
     fetchBankWithdrawals(),
   ]);
+
+  const { wasteOut, pemilahan } = splitPemilahan(wasteOutNode);
 
   const flat = flattenTransactions(
     users,
@@ -1034,6 +1114,7 @@ async function loadDashboard() {
     kategori,
     pengumuman,
     bankWithdrawals,
+    pemilahan,
   };
 
   populateKategoriSelect();
@@ -1683,6 +1764,7 @@ function populateKategoriSelect() {
     resetWasteOutItems();
     kalkulasiWasteOut();
   }
+  if (typeof refreshPemilahanForm === "function") refreshPemilahanForm();
 }
 
 // ============================================================================
@@ -3916,6 +3998,14 @@ document.getElementById("btnDownloadProfit")?.addEventListener("click", download
 // View navigation
 // ============================================================================
 
+// Putar ulang animasi grafik dashboard (dipanggil saat kembali ke menu Dashboard).
+function replayChartAnimations() {
+  document.getElementById("lineChart")?.removeAttribute("data-sig");
+  document.getElementById("donutFigure")?.removeAttribute("data-sig");
+  if (dashboardChartState.days.length) setDashboardRange(dashboardChartState.range);
+  if (Array.isArray(cache.flat) && cache.flat.length) renderStokDonut(cache.flat);
+}
+
 async function showView(name) {
   document
     .querySelectorAll(".view")
@@ -3940,6 +4030,10 @@ async function showView(name) {
       ),
     );
 
+  if (name === "dashboard") {
+    replayChartAnimations();
+  }
+
   if (name === "nasabah") {
     renderNasabahTable(
       cache.users,
@@ -3957,6 +4051,7 @@ async function showView(name) {
       cache.flat,
     );
     kalkulasiWasteOut();
+    refreshPemilahanForm();
     renderWasteOutHistory(
       cache.flat,
     );
@@ -4232,9 +4327,17 @@ function kalkulasiWasteOut() {
 
 // Stok tersedia per kategori (sepanjang waktu) = total setoran - total yang
 // sudah dikeluarkan. Dipakai untuk mencegah pengeluaran melebihi stok.
-function stokTersediaKg(kategori, flat = cache.flat || []) {
+function stokTersediaKg(kategori, flat = cache.flat || [], pemilahan = cache.pemilahan || []) {
   let masuk = 0;
   let keluar = 0;
+  // Pemilahan memindahkan stok: kategori sumber berkurang, kategori hasil
+  // bertambah (selisihnya = residu yang memang tidak terpakai).
+  pemilahan.forEach((p) => {
+    if ((p.sumber_kategori || "Lainnya") === kategori) keluar += Number(p.sumber_kg) || 0;
+    pemilahanHasil(p).forEach((item) => {
+      if (item.kategori === kategori) masuk += item.berat_kg;
+    });
+  });
   flat.forEach((t) => {
     if (t.tipe === "Setor") {
       getSetorItems(t).forEach((item) => {
@@ -4416,6 +4519,291 @@ function initWasteOutForm() {
 }
 
 initWasteOutForm();
+
+// ============================================================================
+// Pemilahan sampah
+//
+// Memilah sampah campur (mis. "Gabrukan") menjadi beberapa kategori:
+// stok kategori sumber berkurang sebanyak berat yang dipilah, stok tiap
+// kategori hasil bertambah. Selisih (sumber - total hasil) dicatat sebagai
+// residu = tidak terpakai/susut, tidak masuk stok mana pun.
+//
+// Tidak ada uang yang berpindah (bukan penjualan, bukan saldo nasabah).
+// Modal sumber dibawa ke hasil pilahan supaya laba penjualan tetap akurat.
+// ============================================================================
+
+const pilahEl = (id) => document.getElementById(id);
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+function pilahOptionsHtml(selected, withStok) {
+  return cache.kategori
+    .map(
+      (k) =>
+        `<option value="${escapeHtml(k.nama)}" ${k.nama === selected ? "selected" : ""}>${escapeHtml(k.nama)}${
+          withStok ? ` — stok ${formatKg(Math.max(0, stokTersediaKg(k.nama)))}` : ""
+        }</option>`,
+    )
+    .join("");
+}
+
+function pilahRowHtml(selected = "", berat = "") {
+  const sumber = pilahEl("pilahSumber")?.value;
+  const pilih =
+    selected || cache.kategori.find((k) => k.nama !== sumber)?.nama || cache.kategori[0]?.nama || "";
+  return `<div class="multi-item-row pilah-row">
+    <select class="select-input pilah-kategori">${pilahOptionsHtml(pilih, false)}</select>
+    <input type="number" min="0.01" step="0.01" class="text-input pilah-berat" value="${berat}" placeholder="Kg hasil" />
+    <button type="button" class="link-btn is-danger pilah-remove">Hapus</button>
+  </div>`;
+}
+
+function resetPilahItems() {
+  const el = pilahEl("pilahItems");
+  if (el) el.innerHTML = pilahRowHtml();
+}
+
+// Dipanggil tiap data dimuat ulang: isi ulang pilihan kategori + stok tanpa
+// menghapus apa yang sedang diketik admin.
+function refreshPemilahanForm() {
+  const sumberEl = pilahEl("pilahSumber");
+  if (!sumberEl) return;
+  const prev = sumberEl.value;
+  const gabrukan = cache.kategori.find((k) => /gabruk|campur/i.test(k.nama))?.nama;
+  const pilih = cache.kategori.some((k) => k.nama === prev)
+    ? prev
+    : gabrukan || cache.kategori[0]?.nama || "";
+  sumberEl.innerHTML = pilahOptionsHtml(pilih, true);
+
+  document.querySelectorAll(".pilah-row .pilah-kategori").forEach((sel) => {
+    const v = sel.value;
+    sel.innerHTML = pilahOptionsHtml(v, false);
+    if ([...sel.options].some((o) => o.value === v)) sel.value = v;
+  });
+  if (!document.querySelector(".pilah-row")) resetPilahItems();
+  kalkulasiPilah();
+  renderPemilahanHistory();
+}
+
+function getPilahInput() {
+  const sumber = pilahEl("pilahSumber")?.value || "";
+  const sumberKg = round2(parseFloat(pilahEl("pilahSumberKg")?.value));
+
+  // Baris dengan kategori sama dijumlahkan jadi satu.
+  const gabung = new Map();
+  document.querySelectorAll(".pilah-row").forEach((row) => {
+    const kategori = row.querySelector(".pilah-kategori")?.value || "";
+    const kg = parseFloat(row.querySelector(".pilah-berat")?.value) || 0;
+    if (kategori && kg > 0) gabung.set(kategori, (gabung.get(kategori) || 0) + kg);
+  });
+  const hasil = [...gabung].map(([kategori, kg]) => ({ kategori, berat_kg: round2(kg) }));
+  const totalHasil = round2(hasil.reduce((s, i) => s + i.berat_kg, 0));
+  const residu = round2(sumberKg - totalHasil);
+  const stok = stokTersediaKg(sumber);
+
+  const errors = [];
+  if (sumberKg > 0 && sumberKg > stok + 0.001) {
+    errors.push(`Stok ${sumber} hanya ${formatKg(stok)}, tidak cukup untuk dipilah ${formatKg(sumberKg)}.`);
+  }
+  if (hasil.some((h) => h.kategori === sumber)) {
+    errors.push(`Kategori hasil tidak boleh sama dengan sampah yang dipilah (${sumber}).`);
+  }
+  if (sumberKg > 0 && residu < -0.001) {
+    errors.push(`Total hasil (${formatKg(totalHasil)}) melebihi berat yang dipilah (${formatKg(sumberKg)}).`);
+  }
+  return { sumber, sumberKg, hasil, totalHasil, residu, stok, errors };
+}
+
+function kalkulasiPilah() {
+  const d = getPilahInput();
+  const infoEl = pilahEl("pilahStokInfo");
+  if (infoEl) infoEl.textContent = d.sumber ? `Stok ${d.sumber} saat ini: ${formatKg(d.stok)}` : "";
+  const totalEl = pilahEl("pilahTotalHasil");
+  if (totalEl) totalEl.textContent = formatKg(d.totalHasil);
+  const residuEl = pilahEl("pilahResidu");
+  if (residuEl) residuEl.textContent = formatKg(Math.max(0, d.residu));
+
+  const impactEl = pilahEl("pilahImpact");
+  if (!impactEl) return;
+  if (!(d.sumberKg > 0) && !d.hasil.length) {
+    impactEl.innerHTML = "Isi berat yang dipilah dan hasil pilahannya untuk melihat perubahan stok.";
+    return;
+  }
+  const baris = [];
+  if (d.sumberKg > 0) {
+    baris.push(
+      `<div class="rincian-line">${escapeHtml(d.sumber)}: ${formatKg(d.stok)} → <strong>${formatKg(Math.max(0, d.stok - d.sumberKg))}</strong> (−${formatKg(d.sumberKg)})</div>`,
+    );
+  }
+  d.hasil.forEach((h) => {
+    const stokK = stokTersediaKg(h.kategori);
+    baris.push(
+      `<div class="rincian-line">${escapeHtml(h.kategori)}: ${formatKg(stokK)} → <strong>${formatKg(stokK + h.berat_kg)}</strong> (+${formatKg(h.berat_kg)})</div>`,
+    );
+  });
+  if (d.sumberKg > 0 && d.residu > 0.001) {
+    baris.push(`<div class="rincian-line">Residu / tidak terpakai: ${formatKg(d.residu)} (tidak masuk stok)</div>`);
+  }
+  d.errors.forEach((e) => baris.push(`<div style="color:#B04A3B">${escapeHtml(e)}</div>`));
+  impactEl.innerHTML = "<strong>Perubahan stok</strong>" + baris.join("");
+}
+
+function pemilahanRowHtml(tx) {
+  const d = tx.tanggal ? new Date(tx.tanggal) : null;
+  const dateStr = d ? `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}` : "-";
+  const hasil = pemilahanHasil(tx);
+  const residu = Number(tx.residu_kg) || 0;
+  return `
+    <tr>
+      <td>${dateStr}</td>
+      <td><div class="rincian-line">${escapeHtml(tx.sumber_kategori || "-")} <strong>${formatKg(Number(tx.sumber_kg) || 0)}</strong></div></td>
+      <td>${hasil.map((h) => `<div class="rincian-line">${escapeHtml(h.kategori)} ${formatKg(h.berat_kg)}</div>`).join("") || "-"}</td>
+      <td>${residu > 0 ? formatKg(residu) : "-"}</td>
+      <td>${escapeHtml(tx.catatan || "-")}</td>
+      <td class="table-actions"><button class="link-btn is-danger" data-delete-pemilahan="${escapeHtml(tx.txId)}">Hapus</button></td>
+    </tr>
+  `;
+}
+
+function renderPemilahanHistory() {
+  if (!pilahEl("tablePemilahanHistory")) return;
+  const rows = cache.pemilahan || [];
+  renderPaged({
+    id: "tablePemilahanHistory",
+    rows,
+    rowHtml: pemilahanRowHtml,
+    empty: `<tr class="loading-row"><td colspan="6">Belum ada pemilahan tercatat.</td></tr>`,
+  });
+  const summaryEl = pilahEl("pemilahanHistorySummary");
+  if (summaryEl) {
+    const total = rows.reduce((s, tx) => s + (Number(tx.sumber_kg) || 0), 0);
+    summaryEl.textContent = rows.length
+      ? `${rows.length} catatan pemilahan • total ${formatKg(total)} sudah dipilah sepanjang waktu.`
+      : "Belum ada pemilahan tercatat.";
+  }
+}
+
+function initPemilahanForm() {
+  if (!pilahEl("pilahItems")) return;
+  const dateEl = pilahEl("pilahDate");
+  if (dateEl && !dateEl.value) dateEl.value = isoDate(new Date());
+
+  ["pilahSumber", "pilahSumberKg"].forEach((id) => {
+    pilahEl(id)?.addEventListener("input", kalkulasiPilah);
+    pilahEl(id)?.addEventListener("change", kalkulasiPilah);
+  });
+  pilahEl("pilahItems").addEventListener("input", kalkulasiPilah);
+  pilahEl("pilahItems").addEventListener("change", kalkulasiPilah);
+  pilahEl("pilahItems").addEventListener("click", (e) => {
+    if (!e.target.closest(".pilah-remove")) return;
+    e.target.closest(".pilah-row")?.remove();
+    if (!document.querySelector(".pilah-row")) resetPilahItems();
+    kalkulasiPilah();
+  });
+  pilahEl("btnTambahPilah")?.addEventListener("click", () => {
+    pilahEl("pilahItems").insertAdjacentHTML("beforeend", pilahRowHtml());
+    kalkulasiPilah();
+  });
+  // "Pakai semua stok": isi berat dengan seluruh stok kategori sumber.
+  pilahEl("btnPilahSemua")?.addEventListener("click", () => {
+    const stok = stokTersediaKg(pilahEl("pilahSumber")?.value || "");
+    if (pilahEl("pilahSumberKg")) pilahEl("pilahSumberKg").value = stok > 0 ? stok : "";
+    kalkulasiPilah();
+  });
+
+  pilahEl("btnSimpanPilah")?.addEventListener("click", async () => {
+    const d = getPilahInput();
+    const tanggal = pilahEl("pilahDate")?.value;
+    if (!tanggal) return alert("Pilih tanggal pemilahan.");
+    if (!d.sumber) return alert("Pilih sampah yang dipilah.");
+    if (!(d.sumberKg > 0)) return alert("Isi berat sampah yang dipilah.");
+    if (!d.hasil.length) return alert("Isi minimal satu kategori hasil pilahan beserta beratnya.");
+    if (d.errors.length) return alert(d.errors.join("\n"));
+
+    const btn = pilahEl("btnSimpanPilah");
+    if (btn) btn.disabled = true;
+    try {
+      const key = push(ref(db, "waste_out")).key;
+      if (!key) throw new Error("Gagal membuat key pemilahan.");
+
+      // Modal sumber (rata-rata harga beli) dibagi rata per kg hasil, jadi
+      // residu ikut ditanggung hasil yang terpakai. Disimpan di tiap item
+      // hasil; avgModalPerKg membacanya untuk laba penjualan berikutnya.
+      const modalSumberPerKg = avgModalPerKg(d.sumber, `${tanggal}T23:59:59`);
+      const modalSumberRp = d.sumberKg * modalSumberPerKg;
+      const modalPerKgHasil = d.totalHasil > 0 ? modalSumberRp / d.totalHasil : 0;
+
+      const txn = {
+        tipe: "Pemilahan",
+        tanggal: new Date(`${tanggal}T12:00:00`).toISOString(),
+        catatan: pilahEl("pilahNote")?.value.trim() || "",
+        sumber_kategori: d.sumber,
+        sumber_kg: d.sumberKg,
+        hasil: d.hasil.map((h) => ({
+          kategori: h.kategori,
+          berat_kg: h.berat_kg,
+          modal_per_kg: Math.round(modalPerKgHasil * 100) / 100,
+        })),
+        residu_kg: Math.max(0, d.residu),
+        berat_kg: d.sumberKg,
+        // total_rp tetap 0: tidak ada uang yang berpindah.
+        total_rp: 0,
+        modal_rp: Math.round(modalSumberRp),
+        admin_pencatat: "Admin Sekolah",
+      };
+
+      await dualUpdate({ [`waste_out/${key}`]: txn });
+
+      alert("Pemilahan berhasil dicatat! Stok sudah diperbarui.");
+      if (pilahEl("pilahSumberKg")) pilahEl("pilahSumberKg").value = "";
+      if (pilahEl("pilahNote")) pilahEl("pilahNote").value = "";
+      if (dateEl) dateEl.value = isoDate(new Date());
+      await loadDashboard();
+      resetPilahItems();
+      kalkulasiPilah();
+      renderStokTable(cache.flat);
+      renderPemilahanHistory();
+    } catch (err) {
+      console.error(err);
+      alert("Gagal menyimpan pemilahan. Cek koneksi atau rules Firebase.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  pilahEl("tablePemilahanHistory")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-delete-pemilahan]");
+    if (!btn) return;
+    const txId = btn.dataset.deletePemilahan;
+    const tx = (cache.pemilahan || []).find((p) => p.txId === txId);
+    if (!tx) return;
+
+    // Menghapus pemilahan menarik kembali stok hasil pilahan. Kalau hasilnya
+    // sudah terlanjur dijual, stok kategori itu akan minus — tolak.
+    const sisa = cache.pemilahan.filter((p) => p.txId !== txId);
+    const bermasalah = pemilahanHasil(tx).filter(
+      (h) => stokTersediaKg(h.kategori, cache.flat, sisa) < -0.001,
+    );
+    if (bermasalah.length) {
+      alert(
+        `Pemilahan ini tidak bisa dihapus karena hasil pilahan ${bermasalah.map((h) => h.kategori).join(", ")} sudah dijual/dikeluarkan sebagian. Hapus dulu catatan pengeluarannya.`,
+      );
+      return;
+    }
+    if (!confirm("Hapus catatan pemilahan ini? Stok akan kembali seperti sebelum dipilah.")) return;
+
+    try {
+      await dualUpdate({ [`waste_out/${txId}`]: null });
+      await loadDashboard();
+      renderStokTable(cache.flat);
+      renderPemilahanHistory();
+    } catch (err) {
+      console.error(err);
+      alert("Gagal menghapus catatan pemilahan. Cek koneksi atau rules Firebase.");
+    }
+  });
+}
+
+initPemilahanForm();
 
 // ============================================================================
 // Transaksi
